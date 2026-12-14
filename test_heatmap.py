@@ -61,8 +61,8 @@ def request_json(
 
 
 def build_payload() -> dict[str, Any]:
-    # Adjust coordinates, date/time, filter_type, and granularity to match
-    # the view you are inspecting in the Temperature Dashboard.
+    # Downtown Austin, TX (~1.5 km x 1.5 km box)
+    # GeoJSON order is [longitude, latitude], and the ring closes at the end.
     return {
         "polygon_aoi": {
             "type": "FeatureCollection",
@@ -74,11 +74,11 @@ def build_payload() -> dict[str, Any]:
                         "type": "Polygon",
                         "coordinates": [
                             [
-                                [-74.0170, 40.7050],
-                                [-74.0030, 40.7050],
-                                [-74.0030, 40.7180],
-                                [-74.0170, 40.7180],
-                                [-74.0170, 40.7050],
+                                [-97.7520, 30.2620],
+                                [-97.7350, 30.2620],
+                                [-97.7350, 30.2750],
+                                [-97.7520, 30.2750],
+                                [-97.7520, 30.2620],
                             ]
                         ],
                     },
