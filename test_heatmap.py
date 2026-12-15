@@ -1,5 +1,8 @@
+import argparse
+from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import time
 from typing import Any
 
@@ -12,6 +15,28 @@ STATUS_URL_TEMPLATE = "https://api.fortyguard.com/v1/status/{activity_id}"
 POLL_INTERVAL_SECONDS = 5
 MAX_POLL_ATTEMPTS = 120
 REQUEST_TIMEOUT_SECONDS = 30
+DEFAULT_OUTPUT_PATH = Path("heatmap_output.json")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Submit a FortyGuard heatmap job, poll until done, and save JSON."
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=None,
+        help=f"Output JSON file path (default: {DEFAULT_OUTPUT_PATH} or OUTPUT_FILE env var).",
+    )
+    return parser.parse_args()
+
+
+def resolve_output_path(cli_output: Path | None) -> Path:
+    if cli_output is not None:
+        return cli_output
+    env_output = os.getenv("OUTPUT_FILE", "").strip()
+    return Path(env_output) if env_output else DEFAULT_OUTPUT_PATH
 
 
 def get_api_key() -> str:
@@ -86,7 +111,7 @@ def build_payload() -> dict[str, Any]:
             ],
         },
         "date_time": {
-            "start_date": "2024-07-15",
+            "start_date": "2026-12-13",
             "start_time": "14:00",
             "filter_type": 1,
         },
@@ -141,7 +166,26 @@ def poll_until_done(api_key: str, activity_id: str) -> dict[str, Any]:
     )
 
 
+def write_output_file(
+    output_path: Path,
+    activity_id: str,
+    request_payload: dict[str, Any],
+    final_payload: dict[str, Any],
+) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "saved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "activity_id": activity_id,
+        "request_payload": request_payload,
+        "response": final_payload,
+    }
+    output_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+
 def main() -> None:
+    args = parse_args()
+    output_path = resolve_output_path(args.output)
+
     payload = build_payload()
     api_key = get_api_key()
 
@@ -149,8 +193,13 @@ def main() -> None:
     print(f"Submitted task. Activity ID: {activity_id}")
 
     final_payload = poll_until_done(api_key=api_key, activity_id=activity_id)
-    print("\nFinal status payload:")
-    print(json.dumps(final_payload, indent=2))
+    write_output_file(
+        output_path=output_path,
+        activity_id=activity_id,
+        request_payload=payload,
+        final_payload=final_payload,
+    )
+    print(f"Saved output to {output_path.resolve()}")
 
 
 if __name__ == "__main__":
